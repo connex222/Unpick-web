@@ -514,7 +514,17 @@ let S = { name:'', asked:false, solved:0, unaided:0, strokes:0, streak:0, best:0
 /* ─── helpers ─────────────────────────────────────────────────── */
 const $ = (s,r=document)=>r.querySelector(s);
 const letters = s => s.replace(/[^A-Za-z]/g,'').toUpperCase();
-const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD local
+const londonCalendar = new Intl.DateTimeFormat('en-GB', {
+  timeZone:'Europe/London', year:'numeric', month:'2-digit', day:'2-digit'
+});
+function today(now = new Date()){
+  const fields = Object.fromEntries(londonCalendar.formatToParts(now).map(({type,value})=>[type,value]));
+  return `${fields.year}-${fields.month}-${fields.day}`;
+}
+function calendarTime(date){
+  const [year,month,day]=date.split('-').map(Number);
+  return Date.UTC(year,month-1,day);
+}
 const APP_VERSION = '4.4';
 function hash(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return (h>>>0); }
 /* Preserve the old daily schedule for every surviving clue. The 16 retired
@@ -542,7 +552,7 @@ function dailyIndex(d){
   }
   throw new Error('No valid daily clues');
 }
-function dayNo(d){ return Math.floor((new Date(d+'T00:00:00') - new Date('2026-01-01T00:00:00'))/864e5) + 1; }
+function dayNo(d){ return (calendarTime(d) - Date.UTC(2026,0,1))/864e5 + 1; }
 /* Practice can be limited to a difficulty band. Stored so it survives a restart. */
 function wantTiers(){ return S.tiers && S.tiers.length ? S.tiers : [1,2,3]; }
 /* Seen clues are held as one character per clue, so it stays small however
@@ -896,7 +906,7 @@ class Solver{
     const greet = (this.mode==='daily' && S.name)
       ? `<div class="greet">${esc(greeting())}, ${esc(S.name)}.</div>` : '';
     const label = this.mode==='daily'
-      ? `<span class="badge">Daily</span><span class="dot"></span>No. ${dayNo(today())}<span class="dot"></span><span class="dateTag">${new Date().toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'long'})}</span>`
+      ? `<span class="badge">Daily</span><span class="dot"></span>No. ${dayNo(today())}<span class="dot"></span><span class="dateTag">${new Date().toLocaleDateString(undefined,{timeZone:'Europe/London',weekday:'short',day:'numeric',month:'long'})}</span>`
       : this.mode==='learn' ? `<span class="badge">Lesson ${lessonIndex(this.i)+1} of ${LEARN_STEPS.length}</span>`
       : `<span class="badge">Practice</span><span class="dot"></span>Clue ${this.i+1} of ${CLUES.length}`;
     const scoreTag = `<span class="scoreTag">${this.strokes===0?'E':'+'+this.strokes}</span>`;
@@ -1043,7 +1053,7 @@ function recordSolve(dev, strokes, clean, mode, idx, wrong=0){
   const t=today();
   if(mode==='daily' && !S.doneDaily[t]){
     S.doneDaily[t]=true;
-    const y=new Date(Date.now()-864e5).toLocaleDateString('en-CA');
+    const y=new Date(calendarTime(t)-864e5).toISOString().slice(0,10);
     S.streak = (S.last===y || S.last===t) ? (S.last===t?S.streak:S.streak+1) : 1;
     S.last=t; S.best=Math.max(S.best,S.streak);
   }
