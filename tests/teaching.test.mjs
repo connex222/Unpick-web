@@ -36,7 +36,7 @@ function makeHarness() {
     confirm: () => approved,
     setTimeout: callback => callback(), clearTimeout(){},
   });
-  vm.runInContext(engine + '\n;globalThis.TEST_API={CLUES,DEV,LEARN_STEPS,RETIRED_LEGACY_IDS,CORPUS_VERSION,LEGACY_CORPUS_LENGTH,toCurrentIndex,migrateCorpusProgress,dailyCycle,Mini,Solver,Store,practicePool,dailyIndex,today,getState:()=>S};', context);
+  vm.runInContext(engine + '\n;globalThis.TEST_API={CLUES,DEV,LEARN_STEPS,RETIRED_LEGACY_IDS,CORPUS_VERSION,LEGACY_CORPUS_LENGTH,toCurrentIndex,migrateCorpusProgress,dailyCycle,Mini,Solver,Store,practicePool,dailyIndex,dayNo,today,getState:()=>S};', context);
   return {
     api: context.TEST_API, element, data,
     approve(value = true) { approved = value; },
@@ -250,4 +250,19 @@ test('migration keeps lesson choices aligned with the surviving three answers', 
   const {api}=makeHarness();
   assert.deepEqual(Array.from(api.LEARN_STEPS,x=>x.i),[0,281,427]);
   assert.deepEqual(Array.from(api.LEARN_STEPS,x=>api.CLUES[x.i][1]),['LISTEN','STONE','CARPET']);
+});
+
+test('London dates and daily ordinals advance exactly once across both clock changes', () => {
+  const {api}=makeHarness();
+  assert.equal(api.today(new Date('2026-03-29T22:59:59Z')),'2026-03-29');
+  assert.equal(api.today(new Date('2026-03-29T23:00:00Z')),'2026-03-30');
+  assert.equal(api.today(new Date('2026-10-25T00:30:00Z')),'2026-10-25');
+  assert.equal(api.today(new Date('2026-10-25T01:30:00Z')),'2026-10-25');
+  for (const dates of [
+    ['2026-03-28','2026-03-29','2026-03-30','2026-03-31'],
+    ['2026-10-24','2026-10-25','2026-10-26','2026-10-27']
+  ]) {
+    const first=api.dayNo(dates[0]);
+    dates.forEach((date,index)=>assert.equal(api.dayNo(date),first+index));
+  }
 });
